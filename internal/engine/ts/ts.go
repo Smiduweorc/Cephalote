@@ -11,8 +11,10 @@ package ts
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	sitter "github.com/smacker/go-tree-sitter"
 
@@ -22,6 +24,9 @@ import (
 
 // Available reports that tier-2 Tree-sitter analysis is compiled in.
 func Available() bool { return true }
+
+// parseTimeout bounds a single file's parse; real sources take milliseconds.
+var parseTimeout = 5 * time.Second
 
 // Supported reports whether a grammar+ruleset exists for a language.
 func Supported(lang string) bool {
@@ -38,10 +43,16 @@ func Analyze(lang, path string, src []byte) ([]finding.Finding, error) {
 		return nil, nil
 	}
 	parser := sitter.NewParser()
+	defer parser.Close()
 	parser.SetLanguage(sp.syntax.language(path))
-	tree, err := parser.ParseCtx(context.Background(), nil, src)
+	// Tree-sitter's error recovery can run away on malformed input (a fuzzer
+	// found a C snippet that never finishes). A cancelable context arms the
+	// parser's cancel flag, so a bad file fails instead of hanging the scan.
+	ctx, cancel := context.WithTimeout(context.Background(), parseTimeout)
+	defer cancel()
+	tree, err := parser.ParseCtx(ctx, nil, src)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%s: tree-sitter parse: %w", path, err)
 	}
 	defer tree.Close()
 	return sp.analyze(tree.RootNode(), path, src), nil

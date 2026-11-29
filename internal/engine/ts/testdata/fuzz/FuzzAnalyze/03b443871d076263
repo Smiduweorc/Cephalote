@@ -1,0 +1,3 @@
+go test fuzz v1
+byte('\v')
+[]byte("#include <openssl/md5){M\nint main(){MD5(0l,0,0)")
