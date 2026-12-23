@@ -2,6 +2,39 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.2.2] - 2026-12-23
+
+### Bug Fixes
+
+- Corrected fuzz test missing fixture
+- Stop nested brackets from hanging the type-checker
+
+### Documentation
+
+- Tidied docs
+- Drop frontmatter from advisories
+
+### Miscellaneous Tasks
+
+- Bump to 0.2.1
+- Bump the dev-tooling group with 3 updates
+- Bump actions/cache from 4 to 6
+- Bump actions/upload-artifact from 4 to 7
+- Bump fast-uri from 3.1.8 to 3.1.9
+- Bump the dev-tooling group with 3 updates
+- Bump lefthook from 2.2.4 to 2.3.1 in the dev-tooling group
+- Bump lefthook from 2.3.1 to 2.3.2 in the dev-tooling group
+- Run nightly fuzzing on Go 1.26
+- Bump cross-spawn from 7.0.6 to 7.1.2
+
+### Security
+
+- Add security policy and advisories
+
+### Testing
+
+- Fuzz the Go, Tree-sitter, scheme and glob parsers
+
 ## [0.2.1] - 2026-10-16
 
 ### Bug Fixes
