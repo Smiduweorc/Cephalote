@@ -117,9 +117,10 @@ has for it:
 The Go analyzer is import-aware and reads values: it flags
 `rsa.GenerateKey(rand.Reader, 1024)` but not `4096`, resolves constant sizes
 (`const bits = 1024`, `512*2`), follows renamed and versioned imports
-(`math/rand/v2`), and finds hardcoded keys and static or zero IVs. In a file
-with array types or index expressions nested more than 10 deep, only literal
-sizes are read.
+(`math/rand/v2`), and finds hardcoded keys and static or zero IVs. Constants
+are resolved in files whose array types and index expressions nest up to 10
+levels deep. From 11 levels on, only literal sizes are read, and the other Go
+checks still run.
 
 The Tree-sitter analyzer reads dotted names, so one entry covers every
 qualification (`DES.new` matches `Crypto.Cipher.DES.new`). It also reads
