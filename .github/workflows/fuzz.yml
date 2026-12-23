@@ -23,7 +23,8 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
-          go-version-file: go.mod
+          # Go 1.25 can fail a clean run when fuzztime expires: go.dev/issue/75804
+          go-version: '1.26'
           cache: true
       - name: Restore fuzz cache
         uses: actions/cache@v6
