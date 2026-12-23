@@ -31,7 +31,7 @@ annotated config and scheduling guide under `/usr/share/doc/cephalote/`.
 ### Other platforms
 
 ```sh
-# Go toolchain (Go 1.25+, and a C compiler for Tree-sitter)
+# Go toolchain (Go 1.26+, and a C compiler for Tree-sitter)
 go install github.com/Smiduweorc/Cephalote/cmd/cephalote@latest
 
 # Released binary (Linux/macOS, amd64/arm64)

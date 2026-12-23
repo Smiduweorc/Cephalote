@@ -21,7 +21,7 @@ scans. The settings are environment variables.
 
 ```dockerfile
 # ---- build the static binary (Tree-sitter included) ----
-FROM golang:1.25-alpine AS build
+FROM golang:1.27-alpine AS build
 RUN apk add --no-cache build-base
 WORKDIR /src
 COPY go.mod go.sum ./
@@ -32,7 +32,7 @@ RUN CGO_ENABLED=1 go build -trimpath \
       -o /out/cephalote ./cmd/cephalote
 
 # ---- runtime: binary + a shell to loop in ----
-FROM alpine:3.20
+FROM alpine:3.25
 RUN adduser -D -u 10001 scanner
 COPY --from=build /out/cephalote /usr/local/bin/cephalote
 
@@ -97,7 +97,7 @@ Alpine's `crond`:
 
 ```dockerfile
 # Dockerfile.cron  (build stage identical to above)
-FROM alpine:3.20
+FROM alpine:3.25
 COPY --from=build /out/cephalote /usr/local/bin/cephalote
 # min hour dom mon dow  command
 RUN echo '0 2 * * * cephalote scan /src --format sarif > /results/cephalote-$(date +\%s).sarif 2>&1' \

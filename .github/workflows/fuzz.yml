@@ -24,7 +24,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           # Go 1.25 can fail a clean run when fuzztime expires: go.dev/issue/75804
-          go-version: '1.26'
+          go-version: '1.27'
           cache: true
       - name: Restore fuzz cache
         uses: actions/cache@v6
