@@ -1,7 +1,9 @@
 package goast
 
 import (
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/Smiduweorc/Cephalote/internal/finding"
 	"github.com/Smiduweorc/Cephalote/internal/rules"
@@ -238,6 +240,48 @@ func TestAnalyze_RSAKeySizeScoping(t *testing.T) {
 				t.Errorf("flagged = %v, want %v", got, c.flagged)
 			}
 		})
+	}
+}
+
+func TestAnalyze_BracketDepthLimit(t *testing.T) {
+	cases := []struct {
+		name    string
+		depth   int
+		size    string
+		flagged bool
+	}{
+		{"constant at the limit", 10, "bits", true},
+		{"constant past the limit is not resolved", 11, "bits", false},
+		{"literal past the limit", 11, "1024", true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			src := "package x\n\nimport (\n\t\"crypto/rand\"\n\t\"crypto/rsa\"\n)\n\nconst bits = 1024\n\nvar nested " +
+				strings.Repeat("[]", c.depth) + "int\n\nfunc f() { _, _ = rsa.GenerateKey(rand.Reader, " + c.size + ") }\n"
+			fs, err := Analyze("a.go", []byte(src))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := ruleIDs(fs)[rules.RSASmall] > 0; got != c.flagged {
+				t.Errorf("flagged = %v, want %v", got, c.flagged)
+			}
+		})
+	}
+}
+
+// The type-checker doubled its work with every level of this input, which the
+// fuzzer reported as a hang.
+func TestAnalyze_NestedBracketsDoNotHang(t *testing.T) {
+	src := "package A\nfunc A![A(0" + strings.Repeat("[A(0", 40) + "[0=0"
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_, _ = Analyze("a.go", []byte(src))
+	}()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Analyze did not finish within 5s")
 	}
 }
 

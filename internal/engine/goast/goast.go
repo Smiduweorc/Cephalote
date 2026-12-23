@@ -237,7 +237,13 @@ func isMajorVersion(s string) bool {
 // Imports are not resolved: every package is stood in for by an empty one, and
 // the type errors that follow are expected and ignored. That only costs the
 // constants defined in other packages, which a single file cannot see anyway.
+//
+// A file nested past maxBracketDepth resolves nothing; literal sizes are still
+// read by rsaKeyBits.
 func constValues(fset *token.FileSet, file *ast.File) map[ast.Expr]constant.Value {
+	if bracketDepth(file) > maxBracketDepth {
+		return nil
+	}
 	info := &types.Info{Types: make(map[ast.Expr]types.TypeAndValue)}
 	conf := types.Config{
 		Importer: emptyImporter{},
@@ -252,6 +258,38 @@ func constValues(fset *token.FileSet, file *ast.File) map[ast.Expr]constant.Valu
 		}
 	}
 	return out
+}
+
+// maxBracketDepth is the deepest nesting of array types and index expressions
+// that is type-checked. On malformed input go/types can double its work with
+// each level, so a 90-byte file takes seconds at 20. Real code rarely passes 3.
+const maxBracketDepth = 10
+
+// bracketDepth returns the deepest nesting of array types and index
+// expressions in file.
+func bracketDepth(file *ast.File) int {
+	var open []bool // for each enclosing node, whether it is a bracket
+	depth, deepest := 0, 0
+	ast.Inspect(file, func(n ast.Node) bool {
+		if n == nil {
+			last := len(open) - 1
+			if open[last] {
+				depth--
+			}
+			open = open[:last]
+			return true
+		}
+		bracket := false
+		switch n.(type) {
+		case *ast.ArrayType, *ast.IndexExpr, *ast.IndexListExpr:
+			bracket = true
+			depth++
+			deepest = max(deepest, depth)
+		}
+		open = append(open, bracket)
+		return true
+	})
+	return deepest
 }
 
 // emptyImporter satisfies every import with an empty, complete package named
