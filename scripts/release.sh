@@ -7,7 +7,7 @@
 #   2. run the full test suite
 #   3. regenerate CHANGELOG.md with git-cliff (including the new tag)
 #   4. commit the changelog as `chore(release): prepare for <version>`
-#   5. create an annotated git tag
+#   5. create an annotated git tag whose message is that changelog section
 #   6. optionally push branch + tag, which triggers the GoReleaser workflow
 #
 # Usage:
@@ -36,6 +36,7 @@ latest="$(git describe --tags --abbrev=0 2>/dev/null || echo v0.0.0)"
 case "$arg" in
   major|minor|patch)
     ver="${latest#v}"
+    ver="${ver%%-*}"
     IFS='.' read -r major minor patch <<<"$ver"
     case "$arg" in
       major) major=$((major + 1)); minor=0; patch=0 ;;
@@ -70,9 +71,10 @@ git-cliff --tag "$version" -o CHANGELOG.md
 git add CHANGELOG.md
 git commit -m "chore(release): prepare for $version"
 
-# Annotated tag.
+# Annotated tag. Verbatim, because git would drop the changelog's # headings
+# as comments.
 echo "==> Tagging $version"
-git tag -a "$version" -m "$version"
+git-cliff --unreleased --tag "$version" --strip all | git tag -a "$version" --cleanup=verbatim -F -
 
 if [ "$PUSH" = "1" ]; then
   echo "==> Pushing $branch and $version"
