@@ -38,7 +38,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 echo "Downloading $url"
-curl -sSfL "$url" -o "$tmp/c.tar.gz"
+curl -sSfL "$url" -o "$tmp/$tarball"
 
 # Verify checksum when available.
 if curl -sSfL "https://github.com/${REPO}/releases/download/${VERSION}/checksums.txt" -o "$tmp/sums.txt" 2>/dev/null; then
@@ -46,7 +46,7 @@ if curl -sSfL "https://github.com/${REPO}/releases/download/${VERSION}/checksums
     echo "checksum verification failed" >&2; exit 1; }
 fi
 
-tar -xzf "$tmp/c.tar.gz" -C "$tmp"
+tar -xzf "$tmp/$tarball" -C "$tmp"
 if [ -w "$BINDIR" ]; then
   install -m 0755 "$tmp/cephalote" "$BINDIR/cephalote"
 else
