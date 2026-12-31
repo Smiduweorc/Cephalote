@@ -36,9 +36,6 @@ go install github.com/Smiduweorc/Cephalote/cmd/cephalote@latest
 
 # Released binary (Linux/macOS, amd64/arm64)
 curl -sSfL https://raw.githubusercontent.com/Smiduweorc/Cephalote/master/install.sh | sh
-
-# Container (scratch image, static binary)
-docker run --rm -v "$PWD:/src:ro" ghcr.io/smiduweorc/cephalote scan /src
 ```
 
 `.deb`/`.rpm` packages and checksummed archives are attached to each
@@ -49,9 +46,8 @@ Release files after v0.2.2 are attested. To check one with the GitHub CLI:
 gh attestation verify <file> --repo Smiduweorc/Cephalote
 ```
 
-Every channel ships the Tree-sitter analyzer. The Linux release binaries and
-the container image are static (musl) and run on any Linux. The macOS binaries
-link only against `libSystem`, which macOS does not allow to be linked
+Every channel ships the Tree-sitter analyzer. The Linux release binaries
+are static (musl) and run on any Linux. The macOS binaries link only against `libSystem`, which macOS does not allow to be linked
 statically. `go install` with `CGO_ENABLED=0` still builds, but without
 Tree-sitter. `cephalote --version` says which you have: `(tree-sitter)` or
 `(no tree-sitter: built with CGO_ENABLED=0)`.

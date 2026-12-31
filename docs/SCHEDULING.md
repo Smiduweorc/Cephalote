@@ -7,7 +7,8 @@ prefer.
 
 The project's [`Dockerfile`](../Dockerfile) builds a `FROM scratch` image with
 no shell, so it can't loop or run `cron` itself. The scheduling images below
-add a small Alpine layer for that.
+add a small Alpine layer for that. The examples that run `cephalote` as an image
+use the scratch one, built from a checkout with `docker build -t cephalote .`
 
 Keep cgo on in these builds. With `CGO_ENABLED=0` there is no Tree-sitter, and
 `--min-confidence high` on a Python or Java tree reports nothing.
@@ -117,7 +118,7 @@ Or let the host's cron run the default `scratch` container:
 
 ```cron
 # crontab -e: scan hourly, gate on findings, log the exit code
-0 * * * * docker run --rm -v /path/to/code:/src:ro ghcr.io/smiduweorc/cephalote \
+0 * * * * docker run --rm -v /path/to/code:/src:ro cephalote \
             scan /src --exit-code --format sarif >> /var/log/cephalote.sarif 2>&1
 ```
 
@@ -137,7 +138,7 @@ spec:
           restartPolicy: Never
           containers:
             - name: cephalote
-              image: ghcr.io/smiduweorc/cephalote:latest
+              image: registry.example.com/cephalote:latest   # your registry
               args: ["scan", "/src", "--format", "sarif", "--min-confidence", "high"]
               volumeMounts:
                 - { name: src, mountPath: /src, readOnly: true }
@@ -168,7 +169,7 @@ Type=oneshot
 ExecStart=/usr/bin/docker run --rm \
   -v /srv/code:/src:ro \
   -v /var/lib/cephalote:/results \
-  ghcr.io/smiduweorc/cephalote \
+  cephalote \
   scan /src --format sarif --min-confidence high
 # Don't let a non-zero "findings present" exit be treated as a unit failure:
 SuccessExitStatus=0 1
