@@ -43,6 +43,11 @@ docker run --rm -v "$PWD:/src:ro" ghcr.io/smiduweorc/cephalote scan /src
 
 `.deb`/`.rpm` packages and checksummed archives are attached to each
 [GitHub Release](https://github.com/Smiduweorc/Cephalote/releases).
+Release files after v0.2.2 are attested. To check one with the GitHub CLI:
+
+```sh
+gh attestation verify <file> --repo Smiduweorc/Cephalote
+```
 
 Every channel ships the Tree-sitter analyzer. The Linux release binaries and
 the container image are static (musl) and run on any Linux. The macOS binaries
