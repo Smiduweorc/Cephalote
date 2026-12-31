@@ -1,0 +1,120 @@
+name: Container image
+
+# Pushing a tag publishes its image. Run by hand to publish the image of a tag
+# that already exists. A pull request only builds.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to publish, e.g. v0.2.2"
+        required: true
+        type: string
+  pull_request:
+    paths:
+      - Dockerfile
+      - .github/workflows/image.yml
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/smiduweorc/cephalote
+  # A pull request has no tag, and its image is never pushed.
+  TAG: ${{ inputs.tag || (github.event_name == 'pull_request' && 'v0.0.0') || github.ref_name }}
+
+jobs:
+  build:
+    name: Build (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        # Each on its own hardware: Tree-sitter's C is slow to compile under QEMU.
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event_name != 'pull_request' && format('refs/tags/{0}', env.TAG) || '' }}
+
+      - name: Build
+        run: docker build --build-arg "VERSION=${TAG#v}" -t "$IMAGE:${TAG#v}-$ARCH" .
+        env:
+          ARCH: ${{ matrix.arch }}
+
+      - name: Scan a file with a known finding
+        run: |
+          mkdir "$RUNNER_TEMP/src"
+          printf 'import hashlib\nhashlib.md5(b"x")\n' > "$RUNNER_TEMP/src/a.py"
+          image="$IMAGE:${TAG#v}-$ARCH"
+          docker run --rm "$image" --version
+          docker run --rm -v "$RUNNER_TEMP/src:/src:ro" "$image" scan /src > "$RUNNER_TEMP/report.txt"
+          cat "$RUNNER_TEMP/report.txt"
+          grep -qi md5 "$RUNNER_TEMP/report.txt"
+        env:
+          ARCH: ${{ matrix.arch }}
+
+      - name: Log in to ghcr.io
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Push
+        if: github.event_name != 'pull_request'
+        run: docker push "$IMAGE:${TAG#v}-$ARCH"
+        env:
+          ARCH: ${{ matrix.arch }}
+
+  publish:
+    name: Publish the multi-arch image
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Log in to ghcr.io
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Join the two builds under one tag
+        id: join
+        run: |
+          version=${TAG#v}
+          tags=(-t "$IMAGE:$version")
+          # Only the newest stable version is "latest".
+          newest=$(git tag -l 'v*' --sort=-v:refname | grep -v -- - | head -n1)
+          if [ "$TAG" = "$newest" ]; then tags+=(-t "$IMAGE:latest"); fi
+          docker buildx imagetools create "${tags[@]}" "$IMAGE:$version-amd64" "$IMAGE:$version-arm64"
+          digest=$(docker buildx imagetools inspect "$IMAGE:$version" --format '{{json .Manifest}}' | jq -r .digest)
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+      - name: Attest the image
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.join.outputs.digest }}
